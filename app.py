@@ -16,6 +16,28 @@ TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN") or ""    # bot token,可选
 
 LOGIN_URL = "https://betadash.lunes.host/login?next=/"
 
+# 通用 JS 执行包装
+def _eval_js(sb, js: str):
+    """在浏览器上下文执行 JS，兼容不同版本 SeleniumBase。"""
+    try:
+        return sb.execute_script(js)
+    except AttributeError:
+        pass
+    except Exception as e:
+        print(f"⚠️ _eval_js (execute_script) 异常: {e}")
+
+    try:
+        return sb.cdp.evaluate(js)
+    except Exception:
+        pass
+
+    try:
+        return sb.driver.execute_script(js)
+    except Exception as e:
+        print(f"⚠️ _eval_js 执行失败: {e}")
+        return None
+
+
 #  Telegram 推送
 def send_tg_message(status_icon, status_text, extra_text=""):
     if not TG_BOT_TOKEN or not TG_CHAT_ID:
@@ -45,7 +67,7 @@ def send_tg_message(status_icon, status_text, extra_text=""):
 
     url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
     payload = {"chat_id": TG_CHAT_ID, "text": text}
-    
+
     try:
         r = requests.post(url, json=payload, timeout=10)
         if r.status_code == 200:
@@ -54,6 +76,7 @@ def send_tg_message(status_icon, status_text, extra_text=""):
             print(f"  ⚠️ Telegram 通知发送失败: {r.text}")
     except Exception as e:
         print(f"  ⚠️ Telegram 通知发送异常: {e}")
+
 
 #  js注入脚本
 _EXPAND_JS = """
@@ -130,6 +153,7 @@ _WININFO_JS = """
 })()
 """
 
+
 def js_fill_input(sb, selector: str, text: str):
     safe_text = text.replace('\\', '\\\\').replace('"', '\\"')
     sb.execute_script(f"""
@@ -147,30 +171,37 @@ def js_fill_input(sb, selector: str, text: str):
     }})()
     """)
 
+
 def _activate_window():
     for cls in ["chrome", "chromium", "Chromium", "Chrome", "google-chrome"]:
         try:
-            r = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", cls], capture_output=True, text=True, timeout=3)
+            r = subprocess.run(["xdotool", "search", "--onlyvisible", "--class", cls],
+                               capture_output=True, text=True, timeout=3)
             wids = [w for w in r.stdout.strip().split("\n") if w.strip()]
             if wids:
-                subprocess.run(["xdotool", "windowactivate", "--sync", wids[0]], timeout=3, stderr=subprocess.DEVNULL)
+                subprocess.run(["xdotool", "windowactivate", "--sync", wids[0]],
+                               timeout=3, stderr=subprocess.DEVNULL)
                 time.sleep(0.2)
                 return
         except Exception:
             pass
     try:
-        subprocess.run(["xdotool", "getactivewindow", "windowactivate"], timeout=3, stderr=subprocess.DEVNULL)
+        subprocess.run(["xdotool", "getactivewindow", "windowactivate"],
+                       timeout=3, stderr=subprocess.DEVNULL)
     except Exception:
         pass
+
 
 def _xdotool_click(x: int, y: int):
     _activate_window()
     try:
-        subprocess.run(["xdotool", "mousemove", "--sync", str(x), str(y)], timeout=3, stderr=subprocess.DEVNULL)
+        subprocess.run(["xdotool", "mousemove", "--sync", str(x), str(y)],
+                       timeout=3, stderr=subprocess.DEVNULL)
         time.sleep(0.15)
         subprocess.run(["xdotool", "click", "1"], timeout=2, stderr=subprocess.DEVNULL)
     except Exception:
         os.system(f"xdotool mousemove {x} {y} click 1 2>/dev/null")
+
 
 def _click_turnstile(sb):
     try:
@@ -185,12 +216,13 @@ def _click_turnstile(sb):
         wi = sb.execute_script(_WININFO_JS)
     except Exception:
         wi = {"sx": 0, "sy": 0, "oh": 800, "ih": 768}
-        
+
     bar = wi["oh"] - wi["ih"]
     ax  = coords["cx"] + wi["sx"]
     ay  = coords["cy"] + wi["sy"] + bar
     print(f"🖱️ 尝试点击 Turnstile ({ax}, {ay})")
     _xdotool_click(ax, ay)
+
 
 def handle_turnstile(sb) -> bool:
     print("🔍 处理 Cloudflare Turnstile 验证...")
@@ -203,12 +235,13 @@ def handle_turnstile(sb) -> bool:
 
     # 尝试展开 Turnstile（防止被父容器 overflow:hidden 裁剪）
     for _ in range(3):
-        try: _eval_js(sb, _EXPAND_JS)
-        except Exception: pass
+        try:
+            _eval_js(sb, _EXPAND_JS)
+        except Exception:
+            pass
         time.sleep(0.5)
 
     # 使用 SeleniumBase 内置 uc_gui_click_captcha 处理 Turnstile
-    # 该方法自动完成：检测验证码类型 → 定位 iframe → 计算坐标 → PyAutoGUI 平滑点击
     for attempt in range(6):
         if _eval_js(sb, _SOLVED_JS):
             print(f"✅ Turnstile 通过（第 {attempt} 次尝试）")
@@ -231,6 +264,7 @@ def handle_turnstile(sb) -> bool:
 
     print("  ❌ Turnstile 6 次均失败")
     return False
+
 
 def login(sb) -> bool:
     print(f"🌐 打开登录页面: {LOGIN_URL}")
@@ -276,7 +310,7 @@ def login(sb) -> bool:
     print(f"📧 填写邮箱...")
     js_fill_input(sb, 'input[name="email"]', EMAIL)
     time.sleep(0.3)
-    
+
     print("🔑 填写密码...")
     js_fill_input(sb, 'input[name="password"]', PASSWORD)
     time.sleep(1)
@@ -305,13 +339,14 @@ def login(sb) -> bool:
     if "login" not in cur_url and "account" in page_title.lower():
         print(f"✅ 登录成功！(URL: {sb.get_current_url()}, Title: {page_title})")
         return True
-        
+
     print(f"❌ 登录失败，页面未跳转到账户页。(URL: {sb.get_current_url()}, Title: {page_title})")
     sb.save_screenshot("login_failed.png")
     return False
 
+
 # 访问服务器页面
-def visit_server(sb) -> (bool, dict):
+def visit_server(sb):
     print("🔍 正在查找服务器卡片...")
     try:
         sb.wait_for_element('a.server-card', timeout=15)
@@ -344,7 +379,8 @@ def visit_server(sb) -> (bool, dict):
             break
         time.sleep(1)
     else:
-        return False, {"server_id": server_id, "error": f"跳转后 URL 不匹配，当前: {sb.get_current_url()}"}
+        return False, {"server_id": server_id,
+                       "error": f"跳转后 URL 不匹配，当前: {sb.get_current_url()}"}
 
     page_title = sb.get_title() or ""
     server_name = ""
@@ -356,21 +392,22 @@ def visit_server(sb) -> (bool, dict):
     print(f"✅ 成功访问服务器: {server_name} (ID: {server_id})")
     return True, {"server_id": server_id, "server_name": server_name}
 
+
 def main():
     print("#" * 25)
     print("   Lunes 自动登录续期")
     print("#" * 25)
-    
+
     is_proxy = os.environ.get("IS_PROXY", "false").lower() == "true"
     sb_kwargs = {"uc": True, "headless": False}
-    
+
     if is_proxy:
         proxy_str = "http://127.0.0.1:1081"
         print(f"🔗 挂载sing-box代理: {proxy_str}")
         sb_kwargs["proxy"] = proxy_str
     else:
         print("🌐 未使用代理，直连访问")
-    
+
     with SB(**sb_kwargs) as sb:
         print("✅ 浏览器已启动")
         try:
@@ -383,7 +420,7 @@ def main():
             success, info = visit_server(sb)
             if success:
                 extra = f"服务器: {info['server_name']}\nID: {info['server_id']}"
-                send_tg_message("✅", "续期成功")
+                send_tg_message("✅", "续期成功", extra)
             else:
                 error_msg = info.get('error', '未知错误')
                 print(f"❌ 访问服务器失败: {error_msg}")
@@ -394,6 +431,7 @@ def main():
         else:
             print("\n❌ 登录失败，终止后续续期操作。")
             send_tg_message("❌", "登录失败", "")
+
 
 if __name__ == "__main__":
     main()
