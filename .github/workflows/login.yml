@@ -6,7 +6,7 @@ on:
 
 jobs:
   Renew-lunes:
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     timeout-minutes: 30
     permissions:
       contents: write
@@ -21,17 +21,16 @@ jobs:
           
       - name: 🛠️ 安装系统依赖和Python依赖
         run: |
-          sudo apt-get update
-          sudo apt-get install xvfb x11-utils xdotool scrot fonts-noto-cjk -y
           pip install seleniumbase aiohttp requests
           seleniumbase install chromedriver
 
-      - name: 🌐 设置sing-box代理转发
+      - name: ⚙ 设置代理 (sing-box)
         continue-on-error: true
+        shell: pwsh
         env:
-          NODE_LINK: ${{ secrets.NODE_LINK }} # 在secret里设置 NODE_LINK 代理启用代理 
+          NODE_LINK: ${{ secrets.NODE_LINK }}
         run: |
-          bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh)
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./setup_proxy.ps1
  
       - name: 🚀 运行续期脚本
         env:
@@ -40,11 +39,18 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: |
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
             python3 app.py
 
-        # 更新时间到time.txt,避免6个个月未更新导致工作流暂停
-      - name: 更新时间
+      - name: 🧽 清理进程和临时文件
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Process sing-box,chromedriver,chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Remove-Item -Force -ErrorAction SilentlyContinue sing-box.exe, sing-box-config.json, sing-box.log, sing-box.err, *.zip
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue sing-box-*-windows-amd64
+
+      - name: 🕒 更新运行时间
+        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -53,11 +59,17 @@ jobs:
           if git diff --cached --quiet; then
             echo "No need to commit"
           else
-            git commit -m "⏱️ Auto Update by Github Actions: $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')"
-            git push origin main
+            git commit -m "⏱️ Auto Update by Github Actions $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')"
+            git fetch origin main
+            git rebase -X theirs origin/main || {
+              git rebase --abort
+              git merge -X theirs origin/main -m "merge remote"
+            }
+            git push origin HEAD:main
           fi
-          
+
       - name: 🧹 清理旧的工作流运行记录
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -69,4 +81,4 @@ jobs:
               echo "删除运行记录: $run_id"
               gh run delete $run_id || true
             fi
-          done 
+          done
