@@ -20,7 +20,7 @@ LOGIN_URL = "https://betadash.lunes.host/login?next=/"
 FIRST_WAIT   = 3.0    # 首次点击前等待组件渲染
 CLICK_RETRY  = 8.0    # 每轮点击间隔(秒)
 CLICK_JITTER = 2.0    # 随机抖动，降低机器人特征
-CLICK_PER_METHOD = 3  # driver.uc_gui_click_captcha / cdp.solve_captcha 各最多 3 次
+CLICK_PER_METHOD = 3  # driver.uc_gui / cdp.solve 各最多 3 次
 
 
 # 通用 JS
