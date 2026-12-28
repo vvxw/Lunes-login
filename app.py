@@ -16,7 +16,7 @@ TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN") or ""    # bot token,可选
 
 LOGIN_URL = "https://betadash.lunes.host/login?next=/"
 
-# 通用 JS 执行包装
+# 通用 JS
 def _eval_js(sb, js: str):
     """在浏览器上下文执行 JS，兼容不同版本 SeleniumBase。"""
     try:
