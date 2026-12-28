@@ -9,8 +9,8 @@ import re
 from seleniumbase import SB
 
 # 从环境变量获取账号密码和 TG 配置
-EMAIL        = os.environ.get("LUNES_EMAIL") or ""     # 登录邮箱
-PASSWORD     = os.environ.get("LUNES_PASSWORD") or ""  # 登录密码
+EMAIL        = os.environ.get("LUNES_EMAIL") or "8118158@gmail.com"     # 登录邮箱
+PASSWORD     = os.environ.get("LUNES_PASSWORD") or "Lkwn36257@"  # 登录密码
 TG_CHAT_ID   = os.environ.get("TG_CHAT_ID") or ""      # chat id,可选
 TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN") or ""    # bot token,可选
 
@@ -269,7 +269,7 @@ def handle_turnstile(sb) -> bool:
 def login(sb) -> bool:
     print(f"🌐 打开登录页面: {LOGIN_URL}")
     sb.uc_open_with_reconnect(LOGIN_URL, reconnect_time=5)
-    time.sleep(6)
+    time.sleep(8)
 
     print("⏳ 等待 Cloudflare 验证通过...")
     cf_passed = False
@@ -313,7 +313,7 @@ def login(sb) -> bool:
 
     print("🔑 填写密码...")
     js_fill_input(sb, 'input[name="password"]', PASSWORD)
-    time.sleep(1)
+    time.sleep(5)
 
     if sb.execute_script(_EXISTS_JS):
         if not handle_turnstile(sb):
