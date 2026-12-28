@@ -195,32 +195,39 @@ def _click_turnstile(sb):
 def handle_turnstile(sb) -> bool:
     print("🔍 处理 Cloudflare Turnstile 验证...")
     time.sleep(2)
-    
-    if sb.execute_script(_SOLVED_JS):
+
+    # 检查是否已静默通过
+    if _eval_js(sb, _SOLVED_JS):
         print("✅ 已静默通过")
         return True
 
+    # 尝试展开 Turnstile（防止被父容器 overflow:hidden 裁剪）
     for _ in range(3):
-        try: sb.execute_script(_EXPAND_JS)
+        try: _eval_js(sb, _EXPAND_JS)
         except Exception: pass
         time.sleep(0.5)
 
+    # 使用 SeleniumBase 内置 uc_gui_click_captcha 处理 Turnstile
+    # 该方法自动完成：检测验证码类型 → 定位 iframe → 计算坐标 → PyAutoGUI 平滑点击
     for attempt in range(6):
-        if sb.execute_script(_SOLVED_JS):
-            print(f"✅ Turnstile 通过（第 {attempt + 1} 次尝试）")
+        if _eval_js(sb, _SOLVED_JS):
+            print(f"✅ Turnstile 通过（第 {attempt} 次尝试）")
             return True
-        try: sb.execute_script(_EXPAND_JS)
-        except Exception: pass
-        time.sleep(0.3)
-        
-        _click_turnstile(sb)
-        
-        for _ in range(8):
+
+        print(f"🖱️ 第 {attempt + 1} 次调用 uc_gui_click_captcha...")
+        try:
+            sb.uc_gui_click_captcha()
+        except Exception as e:
+            print(f"⚠️ uc_gui_click_captcha 调用异常: {e}")
+
+        # 等待验证结果（最多 8 秒）
+        for _ in range(16):
             time.sleep(0.5)
-            if sb.execute_script(_SOLVED_JS):
+            if _eval_js(sb, _SOLVED_JS):
                 print(f"✅ Turnstile 通过（第 {attempt + 1} 次尝试）")
                 return True
-        print(f"  ⚠️ 第 {attempt + 1} 次未通过，重试...")
+
+        print(f"⚠️ 第 {attempt + 1} 次未通过，重试...")
 
     print("  ❌ Turnstile 6 次均失败")
     return False
