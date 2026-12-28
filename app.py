@@ -9,8 +9,8 @@ import re
 from seleniumbase import SB
 
 # 从环境变量获取账号密码和 TG 配置
-EMAIL        = os.environ.get("LUNES_EMAIL") or "8118158@gmail.com"     # 登录邮箱
-PASSWORD     = os.environ.get("LUNES_PASSWORD") or "Lkwn36257@"  # 登录密码
+EMAIL        = os.environ.get("LUNES_EMAIL") or ""     # 登录邮箱
+PASSWORD     = os.environ.get("LUNES_PASSWORD") or ""  # 登录密码
 TG_CHAT_ID   = os.environ.get("TG_CHAT_ID") or ""      # chat id,可选
 TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN") or ""    # bot token,可选
 
@@ -270,32 +270,6 @@ def login(sb) -> bool:
     print(f"🌐 打开登录页面: {LOGIN_URL}")
     sb.uc_open_with_reconnect(LOGIN_URL, reconnect_time=5)
     time.sleep(8)
-
-    print("⏳ 等待 Cloudflare 验证通过...")
-    cf_passed = False
-    for i in range(30):
-        page_src = sb.get_page_source() or ""
-        if 'input[name="email"]' in page_src.lower() or 'name="email"' in page_src.lower():
-            cf_passed = True
-            print(f"✅ Cloudflare 验证已通过（{i+1}s）")
-            break
-        time.sleep(1)
-    if not cf_passed:
-        print("⚠️ Cloudflare 验证可能未通过，继续尝试...")
-
-    try:
-        sb.wait_for_element('input[name="email"]', timeout=15)
-    except Exception:
-        try:
-            sb.wait_for_element('input[name="Email"]', timeout=5)
-        except Exception:
-            print("❌ 页面未加载出登录表单")
-            cur_url = sb.get_current_url()
-            page_title = sb.get_title() or ""
-            print(f"  当前 URL: {cur_url}")
-            print(f"  当前标题: {page_title}")
-            sb.save_screenshot("login_load_fail.png")
-            return False
 
     print("🍪 关闭可能的 Cookie 弹窗...")
     try:
