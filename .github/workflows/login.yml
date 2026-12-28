@@ -21,7 +21,7 @@ jobs:
           
       - name: 🛠️ 安装系统依赖和Python依赖
         run: |
-          pip install seleniumbase aiohttp requests
+          pip install seleniumbase aiohttp requests pyautogui
           seleniumbase install chromedriver
 
       - name: ⚙ 设置代理 (sing-box)
